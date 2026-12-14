@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>መዝሙረ ዳዊት - Mezmure Dawit</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#3b1d14" />
+  <style>
+    :root {
+      --bg: #fdf8f0;
+      --card: #ffffff;
+      --primary: #5c2d16;
+      --gold: #c69214;
+      --text: #221814;
+      --muted: #6e5d56;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 520px; margin: auto; }
+    header {
+      background: linear-gradient(135deg, #3b1d14, #6e351c);
+      color: #fff;
+      padding: 20px;
+      border-radius: 16px;
+      text-align: center;
+      border-bottom: 4px solid var(--gold);
+      margin-bottom: 16px;
+    }
+    header h1 { font-size: 1.5rem; margin-bottom: 4px; }
+    header p { font-size: 0.9rem; color: #f3d999; }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      border: 1px solid #ece0d1;
+    }
+    h2 { font-size: 1.05rem; color: var(--primary); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .day-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .day-btn {
+      padding: 10px;
+      border: 1px solid #d9c5b2;
+      background: #faf3e8;
+      border-radius: 10px;
+      text-align: left;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .day-btn.active { background: var(--primary); color: #fff; border-color: var(--gold); }
+    .day-btn small { display: block; font-size: 0.75rem; opacity: 0.85; }
+    audio { width: 100%; margin-top: 10px; border-radius: 8px; }
+    .alarm-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input[type="time"], input[type="text"] {
+      padding: 9px; border: 1px solid #cbb8a6; border-radius: 8px; font-size: 0.95rem;
+    }
+    input[type="text"] { flex: 1; }
+    button.btn-primary {
+      background: var(--primary); color: #fff; border: none; padding: 9px 14px;
+      border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    .alarm-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid #f0e6da;
+    }
+    .alarm-item:last-child { border-bottom: none; }
+    .badge { background: #f3e4c8; color: var(--primary); padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; }
+    .del-btn { background: #b91c1c; color: #fff; border: none; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+    #alarmModal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      align-items: center; justify-content: center; padding: 20px; z-index: 99;
+    }
+    .modal-box {
+      background: #fff; padding: 24px; border-radius: 16px; text-align: center;
+      max-width: 360px; width: 100%; border-top: 6px solid var(--gold);
+    }
+    .modal-box h3 { color: var(--primary); font-size: 1.4rem; margin-bottom: 8px; }
+    .note { font-size: 0.8rem; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>✝ መዝሙረ ዳዊት (ግእዝ)</h1>
+    <p id="todayLabel">የዛሬ ምንባብ በመጫን ላይ...</p>
+  </header>
+
+  <!-- Audio Player Section -->
+  <div class="card">
+    <h2>
+      <span id="trackTitle">ዘሰኞ (መዝሙር ፩ - ፴)</span>
+      <span class="badge">ግእዝ</span>
+    </h2>
+    <audio id="player" controls preload="metadata"></audio>
+    <p class="note" id="audioStatus">ድምፁን ለመስማት Play ይጫኑ።</p>
+  </div>
+
+  <!-- 7 Days Selection -->
+  <div class="card">
+    <h2>የሳምንቱ ምንባባት (Daily Readings)</h2>
+    <div class="day-grid" id="dayList"></div>
+  </div>
+
+  <!-- Prayer Alarm Scheduler -->
+  <div class="card">
+    <h2>
+      <span>የጸሎት ሰዓት ማንቂያ (Prayer Alarms)</span>
+      <button class="btn-primary" style="font-size:0.75rem;padding:5px 9px;" onclick="requestNotifyPermission()">🔔 ፍቀድ</button>
+    </h2>
+    <div class="alarm-row">
+      <input type="time" id="alarmTime" value="06:00" />
+      <input type="text" id="alarmLabel" placeholder="ለምሳሌ፡ የነግህ ጸሎት" />
+      <button class="btn-primary" onclick="addAlarm()">+ ጨምር</button>
+    </div>
+    <div id="alarmList"></div>
+    <p class="note">ማሳሰቢያ፡ ስልክዎ በተዘጋ ጊዜም ማንቂያው እንዲሰራ በChrome ቅንብር ለዚህ መተግበሪያ "Battery: Unrestricted" ይምረጡ።</p>
+  </div>
+
+  <!-- Active Alarm Ringing Popup -->
+  <div id="alarmModal">
+    <div class="modal-box">
+      <h3>⏰ የጸሎት ሰዓት ደርሷል!</h3>
+      <p id="ringingText" style="margin-bottom:16px;font-weight:600;"></p>
+      <button class="btn-primary" style="width:100%;padding:12px;font-size:1rem;" onclick="startPrayerFromAlarm()">▶ መዝሙረ ዳዊት ክፈት</button>
+    </div>
+  </div>
+
+  <script>
+    const readings = [
+      { dayIndex: 0, title: "ዘሰንበት (እሑድ)", range: "መኃልየ ነቢያት", file: "audio/sunday.mp3" },
+      { dayIndex: 1, title: "ዘሰኞ (Monday)", range: "መዝሙር ፩ - ፴", file: "audio/monday.mp3" },
+      { dayIndex: 2, title: "ዘሠሉስ (Tuesday)", range: "መዝሙር ፴፩ - ፷", file: "audio/tuesday.mp3" },
+      { dayIndex: 3, title: "ዘረቡዕ (Wednesday)", range: "መዝሙር ፷፩ - ፹", file: "audio/wednesday.mp3" },
+      { dayIndex: 4, title: "ዘሐሙስ (Thursday)", range: "መዝሙር ፹፩ - ፻፲", file: "audio/thursday.mp3" },
+      { dayIndex: 5, title: "ዘዓርብ (Friday)", range: "መዝሙር ፻፲፩ - ፻፴", file: "audio/friday.mp3" },
+      { dayIndex: 6, title: "ዘቀዳሚት (Saturday)", range: "መዝሙር ፻፴፩ - ፻፶", file: "audio/saturday.mp3" }
+    ];
+
+    const player = document.getElementById("player");
+    const trackTitle = document.getElementById("trackTitle");
+    const dayList = document.getElementById("dayList");
+    let currentIndex = new Date().getDay();
+    let wakeLock = null;
+
+    // Default Ethiopian Orthodox prayer hours (7 ሰዓታት)
+    let alarms = JSON.parse(localStorage.getItem("dawit_alarms")) || [
+      { time: "06:00", label: "ነግህ (12:00 ጠዋት)" },
+      { time: "09:00", label: "ሠለስት (3:00 ጠዋት)" },
+      { time: "12:00", label: "ቀትር (6:00 ቀን)" },
+      { time: "15:00", label: "ተሰዓት (9:00 ከሰዓት)" },
+      { time: "18:00", label: "ሠርክ (12:00 ማታ)" }
+    ];
+
+    function renderDays() {
+      dayList.innerHTML = "";
+      readings.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "day-btn" + (idx === currentIndex ? " active" : "");
+        btn.innerHTML = `<strong>${item.title}</strong><small>${item.range}</small>`;
+        btn.onclick = () => selectDay(idx, true);
+        dayList.appendChild(btn);
+      });
+    }
+
+    function selectDay(idx, autoPlay = false) {
+      currentIndex = idx;
+      const item = readings[idx];
+      trackTitle.textContent = `${item.title} (${item.range})`;
+      player.src = item.file;
+      renderDays();
+      updateMediaSession(item);
+      if (autoPlay) {
+        player.play().catch(() => {
+          document.getElementById("audioStatus").textContent = "ፋይሉ አልተገኘም (" + item.file + ")። የድምፅ ፋይሉን በ audio/ አቃፊ ውስጥ ያስገቡ።";
+        });
+      }
+    }
+
+    // Lock-screen & notification media controls
+    function updateMediaSession(item) {
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: item.title,
+          artist: "መዝሙረ ዳዊት (ግእዝ)",
+          album: item.range
+        });
+        navigator.mediaSession.setActionHandler("play", () => player.play());
+        navigator.mediaSession.setActionHandler("pause", () => player.pause());
+      }
+    }
+
+    // Keep screen/CPU awake while praying
+    player.addEventListener("play", async () => {
+      try {
+        if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+      } catch (e) {}
+    });
+    player.addEventListener("pause", () => { if (wakeLock) wakeLock.release(); });
+
+    function renderAlarms() {
+      const list = document.getElementById("alarmList");
+      list.innerHTML = "";
+      alarms.forEach((a, i) => {
+        const row = document.createElement("div");
+        row.className = "alarm-item";
+        row.innerHTML = `<span><strong>${a.time}</strong> — ${a.label}</span>
+                         <button class="del-btn" onclick="deleteAlarm(${i})">ሰርዝ</button>`;
+        list.appendChild(row);
+      });
+      localStorage.setItem("dawit_alarms", JSON.stringify(alarms));
+    }
+
+    function addAlarm() {
+      const time = document.getElementById("alarmTime").value;
+      const label = document.getElementById("alarmLabel").value.trim() || "የጸሎት ሰዓት";
+      if (!time) return;
+      alarms.push({ time, label });
+      alarms.sort((a, b) => a.time.localeCompare(b.time));
+      document.getElementById("alarmLabel").value = "";
+      renderAlarms();
+    }
+
+    function deleteAlarm(idx) {
+      alarms.splice(idx, 1);
+      renderAlarms();
+    }
+
+    function requestNotifyPermission() {
+      if ("Notification" in window) {
+        Notification.requestPermission().then(p => {
+          alert(p === "granted" ? "ማሳወቂያ ተፈቅዷል!" : "እባክዎ በስልክዎ ቅንብር ማሳወቂያ ይፍቀዱ።");
+        });
+      }
+    }
+
+    // Gentle chime using Web Audio API (no extra MP3 needed for alert)
+    function playChime() {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        osc.type = "sine";
+        gain.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.35 + 1.2);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.35);
+        osc.stop(ctx.currentTime + i * 0.35 + 1.2);
+      });
+    }
+
+    let lastTriggeredMinute = "";
+    setInterval(() => {
+      const now = new Date();
+      const hhmm = now.toTimeString().slice(0, 5);
+      if (hhmm === lastTriggeredMinute) return;
+
+      const match = alarms.find(a => a.time === hhmm);
+      if (match) {
+        lastTriggeredMinute = hhmm;
+        triggerAlarm(match);
+      }
+    }, 5000);
+
+    function triggerAlarm(alarm) {
+      playChime();
+      if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 800]);
+      document.getElementById("ringingText").textContent = `${alarm.time} — ${alarm.label}`;
+      document.getElementById("alarmModal").style.display = "flex";
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("✝ የጸሎት ሰዓት (መዝሙረ ዳዊት)", {
+          body: `${alarm.time} - ${alarm.label}`,
+          tag: "dawit-alarm"
+        });
+      }
+    }
+
+    function startPrayerFromAlarm() {
+      document.getElementById("alarmModal").style.display = "none";
+      selectDay(new Date().getDay(), true);
+    }
+
+    // Initialize app
+    document.getElementById("todayLabel").textContent = "የዛሬ ምንባብ፡ " + readings[currentIndex].title;
+    selectDay(currentIndex, false);
+    renderAlarms();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js");
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "መዝሙረ ዳዊት - Mezmure Dawit",
+  "short_name": "መዝሙረ ዳዊት",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fdf8f0",
+  "theme_color": "#3b1d14",
+  "orientation": "portrait"
+}
